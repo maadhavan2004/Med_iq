@@ -1,0 +1,826 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id            String    @id @default(uuid())
+  name          String
+  slug          String    @unique
+  industry      String?
+  country       String?
+  currency      String    @default("USD")
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  users         User[]
+  customers     Customer[]
+  segments      Segment[]
+  products      Product[]
+  priceLists    PriceList[]
+  costs         Cost[]
+  discounts     Discount[]
+  promotions    Promotion[]
+  quotes        Quote[]
+  contracts     Contract[]
+  invoices      Invoice[]
+  budgets       Budget[]
+  forecasts     Forecast[]
+  devices       Device[]
+  components    Component[]
+  suppliers     Supplier[]
+  batches       Batch[]
+  serviceEvents ServiceEvent[]
+  complaints    Complaint[]
+  capas         CAPA[]
+  risks         Risk[]
+  audits        Audit[]
+  aiRuns        AIRun[]
+  approvals     Approval[]
+  overrides     Override[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  config        Configuration?
+
+  @@map("organizations")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String
+  passwordHash  String
+  firstName     String
+  lastName      String
+  roleId        String
+  organizationId String
+  status        String    @default("pending")
+  mfaEnabled    Boolean   @default(false)
+  mfaSecret     String?
+  active        Boolean   @default(true)
+  lastLoginAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  role          Role       @relation(fields: [roleId], references: [id])
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  approvals     Approval[]
+  overrides     Override[]
+  comments      Comment[]
+  attachments   Attachment[]
+  aiRuns        AIRun[]
+  notifications Notification[]
+
+  @@unique([email, organizationId])
+  @@index([organizationId, roleId])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  permissions String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+
+  @@map("roles")
+}
+
+model Customer {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  segmentId     String?
+  region        String?
+  country       String?
+  tier          String?   @default("standard")
+  annualRevenue Decimal?
+  active        Boolean   @default(true)
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  segment       Segment?     @relation(fields: [segmentId], references: [id])
+  quotes        Quote[]
+  contracts     Contract[]
+  invoices      Invoice[]
+  devices       Device[]
+  discounts     Discount[]
+
+  @@index([organizationId, segmentId])
+  @@map("customers")
+}
+
+model Segment {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  description   String?
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  customers    Customer[]
+  discounts    Discount[]
+
+  @@unique([organizationId, name])
+  @@map("segments")
+}
+
+model Product {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  sku           String
+  category      String?
+  type          String    @default("device")
+  uom           String    @default("each")
+  active        Boolean   @default(true)
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization    @relation(fields: [organizationId], references: [id])
+  priceListItems PriceListItem[]
+  costs        Cost[]
+  quoteLines   QuoteLine[]
+  contractLines ContractLine[]
+  devices      Device[]
+  components   Component[]
+  discounts    Discount[]
+
+  @@unique([organizationId, sku])
+  @@index([organizationId, category])
+  @@map("products")
+}
+
+model PriceList {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  currency      String    @default("USD")
+  validFrom     DateTime?
+  validTo       DateTime?
+  status        String    @default("draft")
+  version       Int       @default(1)
+  approvedBy    String?
+  approvedAt    DateTime?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization     @relation(fields: [organizationId], references: [id])
+  items         PriceListItem[]
+
+  @@index([organizationId, status, validFrom, validTo])
+  @@map("price_lists")
+}
+
+model PriceListItem {
+  id            String    @id @default(uuid())
+  priceListId   String
+  productId     String
+  unitPrice     Float
+  currency      String    @default("USD")
+  minPrice      Float?
+  maxPrice      Float?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  priceList     PriceList @relation(fields: [priceListId], references: [id])
+  product       Product   @relation(fields: [productId], references: [id])
+
+  @@unique([priceListId, productId])
+  @@map("price_list_items")
+}
+
+model Cost {
+  id            String    @id @default(uuid())
+  organizationId String
+  productId     String
+  version       Int       @default(1)
+  costType      String
+  amount        Float
+  currency      String    @default("USD")
+  validFrom     DateTime  @default(now())
+  validTo       DateTime?
+  effectiveDate DateTime  @default(now())
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  product       Product     @relation(fields: [productId], references: [id])
+
+  @@index([organizationId, productId, version])
+  @@map("costs")
+}
+
+model Discount {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  type          String
+  value         Float
+  currency      String    @default("USD")
+  validFrom     DateTime?
+  validTo       DateTime?
+  maxDiscount   Float?
+  customerId    String?
+  productId     String?
+  segmentId     String?
+  status        String    @default("active")
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  customer      Customer?    @relation(fields: [customerId], references: [id])
+  product       Product?     @relation(fields: [productId], references: [id])
+  segment       Segment?     @relation(fields: [segmentId], references: [id])
+
+  @@index([organizationId, status])
+  @@map("discounts")
+}
+
+model Promotion {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  description   String?
+  type          String
+  value         Float
+  currency      String    @default("USD")
+  validFrom     DateTime?
+  validTo       DateTime?
+  status        String    @default("draft")
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status])
+  @@map("promotions")
+}
+
+model Quote {
+  id            String    @id @default(uuid())
+  organizationId String
+  quoteNumber   String
+  customerId    String
+  status        String    @default("draft")
+  totalAmount   Float
+  currency      String    @default("USD")
+  discount      Decimal   @default(0)
+  tax           Decimal   @default(0)
+  marginPct     Float?
+  score         Float?
+  validUntil    DateTime?
+  assignedTo    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization  @relation(fields: [organizationId], references: [id])
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  lines         QuoteLine[]
+
+  @@unique([organizationId, quoteNumber])
+  @@index([organizationId, customerId, status])
+  @@map("quotes")
+}
+
+model QuoteLine {
+  id            String    @id @default(uuid())
+  quoteId       String
+  productId     String
+  quantity      Int
+  unitPrice     Float
+  discount      Decimal   @default(0)
+  lineTotal     Float
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  quote         Quote   @relation(fields: [quoteId], references: [id])
+  product       Product @relation(fields: [productId], references: [id])
+
+  @@map("quote_lines")
+}
+
+model Contract {
+  id            String    @id @default(uuid())
+  organizationId String
+  contractNumber String
+  customerId    String
+  type          String
+  status        String    @default("draft")
+  startDate     DateTime?
+  endDate       DateTime?
+  totalValue    Float?
+  currency      String    @default("USD")
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization    @relation(fields: [organizationId], references: [id])
+  customer      Customer        @relation(fields: [customerId], references: [id])
+  lines         ContractLine[]
+
+  @@unique([organizationId, contractNumber])
+  @@index([organizationId, customerId, status])
+  @@map("contracts")
+}
+
+model ContractLine {
+  id            String    @id @default(uuid())
+  contractId    String
+  productId     String
+  quantity      Int
+  unitPrice     Float
+  lineTotal     Float
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id])
+  product  Product  @relation(fields: [productId], references: [id])
+
+  @@map("contract_lines")
+}
+
+model Invoice {
+  id            String    @id @default(uuid())
+  organizationId String
+  invoiceNumber String
+  customerId    String
+  status        String    @default("pending")
+  totalAmount   Float
+  currency      String    @default("USD")
+  paidAmount    Decimal   @default(0)
+  dueDate       DateTime?
+  paidAt        DateTime?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  customer      Customer     @relation(fields: [customerId], references: [id])
+
+  @@unique([organizationId, invoiceNumber])
+  @@index([organizationId, customerId, status])
+  @@map("invoices")
+}
+
+model Budget {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  year          Int
+  quarter       Int?
+  month         Int?
+  amount        Float
+  currency      String    @default("USD")
+  category      String?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, year, category])
+  @@map("budgets")
+}
+
+model Forecast {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  type          String
+  periodStart   DateTime
+  periodEnd     DateTime
+  amount        Float
+  currency      String    @default("USD")
+  confidence    Float?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, type, periodStart, periodEnd])
+  @@map("forecasts")
+}
+
+model Device {
+  id            String    @id @default(uuid())
+  organizationId String
+  productId     String?
+  serialNumber  String
+  model         String?
+  customerId    String?
+  status        String    @default("active")
+  installDate   DateTime?
+  warrantyExpiry DateTime?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  product       Product?     @relation(fields: [productId], references: [id])
+  customer      Customer?    @relation(fields: [customerId], references: [id])
+
+  @@unique([organizationId, serialNumber])
+  @@index([organizationId, status])
+  @@map("devices")
+}
+
+model Component {
+  id            String    @id @default(uuid())
+  organizationId String
+  productId     String?
+  sku           String
+  name          String
+  spec          String?
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  product       Product?     @relation(fields: [productId], references: [id])
+
+  @@unique([organizationId, sku])
+  @@map("components")
+}
+
+model Supplier {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  country       String?
+  active        Boolean   @default(true)
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("suppliers")
+}
+
+model Batch {
+  id            String    @id @default(uuid())
+  organizationId String
+  batchNumber   String
+  productId     String?
+  supplierId    String?
+  quantity      Int
+  receivedDate  DateTime  @default(now())
+  expiryDate    DateTime?
+  status        String    @default("received")
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, batchNumber])
+  @@map("batches")
+}
+
+model ServiceEvent {
+  id            String    @id @default(uuid())
+  organizationId String
+  deviceId      String?
+  type          String
+  status        String    @default("scheduled")
+  scheduledDate DateTime?
+  completedDate DateTime?
+  cost          Float?
+  currency      String    @default("USD")
+  notes         String?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, deviceId, status])
+  @@map("service_events")
+}
+
+model Complaint {
+  id            String    @id @default(uuid())
+  organizationId String
+  customerId    String?
+  deviceId      String?
+  type          String
+  severity      String    @default("minor")
+  status        String    @default("open")
+  description   String
+  resolution    String?
+  resolvedAt    DateTime?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status])
+  @@map("complaints")
+}
+
+model CAPA {
+  id            String    @id @default(uuid())
+  organizationId String
+  complaintId   String?
+  type          String
+  status        String    @default("open")
+  description   String
+  rootCause     String?
+  correctiveAction String?
+  preventiveAction String?
+  ownerId       String?
+  dueDate       DateTime?
+  completedAt   DateTime?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status])
+  @@map("capas")
+}
+
+model Risk {
+  id            String    @id @default(uuid())
+  organizationId String
+  type          String
+  severity      String
+  likelihood    String
+  score         Float?
+  description   String
+  mitigation    String?
+  status        String    @default("open")
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status])
+  @@map("risks")
+}
+
+model Audit {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  type          String
+  status        String    @default("planned")
+  findings      String?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("audits")
+}
+
+model Recommendation {
+  id            String    @id @default(uuid())
+  organizationId String
+  type          String
+  entityType    String
+  entityId      String
+  title         String
+  description   String?
+  expectedImpact Float
+  currency      String    @default("USD")
+  confidence    Float
+  drivers       String
+  assumptions   String
+  constraints   String
+  status        String    @default("pending")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([organizationId, status])
+  @@map("recommendations")
+}
+
+model InputSnapshot {
+  id            String    @id @default(uuid())
+  organizationId String
+  entityType    String
+  entityId      String
+  data          String
+  modelVersion  String?
+  createdAt     DateTime  @default(now())
+
+  aiRuns        AIRun[]
+
+  @@index([organizationId, entityType, entityId])
+  @@map("input_snapshots")
+}
+
+model ModelVersion {
+  id            String    @id @default(uuid())
+  organizationId String
+  name          String
+  version       String
+  type          String
+  parameters    String?
+  active        Boolean   @default(true)
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  aiRuns        AIRun[]
+
+  @@unique([organizationId, name, version])
+  @@map("model_versions")
+}
+
+model AIRun {
+  id            String    @id @default(uuid())
+  organizationId String
+  userId        String
+  modelVersionId String?
+  entityType    String
+  entityId      String
+  inputSnapshotId String?
+  output        String
+  confidence    Float?
+  status        String    @default("completed")
+  error         String?
+  latencyMs     Int?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization   @relation(fields: [organizationId], references: [id])
+  user          User           @relation(fields: [userId], references: [id])
+  modelVersion  ModelVersion?  @relation(fields: [modelVersionId], references: [id])
+  inputSnapshot InputSnapshot? @relation(fields: [inputSnapshotId], references: [id])
+  approvals     Approval[]
+  overrides     Override[]
+
+  @@index([organizationId, entityType, entityId])
+  @@map("ai_runs")
+}
+
+model Approval {
+  id            String    @id @default(uuid())
+  organizationId String
+  userId        String
+  entityType    String
+  entityId      String
+  aiRunId       String?
+  action        String
+  status        String    @default("pending")
+  reason        String?
+  prevValue     String?
+  newValue      String?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  user          User         @relation(fields: [userId], references: [id])
+  aiRun         AIRun?       @relation(fields: [aiRunId], references: [id])
+
+  @@index([organizationId, entityType, entityId, status])
+  @@map("approvals")
+}
+
+model Override {
+  id            String    @id @default(uuid())
+  organizationId String
+  userId        String
+  entityType    String
+  entityId      String
+  aiRunId       String?
+  reason        String
+  prevValue     String
+  newValue      String
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  user          User         @relation(fields: [userId], references: [id])
+  aiRun         AIRun?       @relation(fields: [aiRunId], references: [id])
+
+  @@index([organizationId, entityType, entityId])
+  @@map("overrides")
+}
+
+model RealisedOutcome {
+  id            String    @id @default(uuid())
+  organizationId String
+  aiRunId       String?
+  entityType    String
+  entityId      String
+  expectedValue Float
+  actualValue   Float
+  currency      String    @default("USD")
+  variancePct   Float?
+  feedback      String?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  @@index([organizationId, entityType, entityId])
+  @@map("realised_outcomes")
+}
+
+model Notification {
+  id            String    @id @default(uuid())
+  organizationId String
+  userId        String
+  title         String
+  message       String
+  type          String    @default("info")
+  severity      String    @default("low")
+  entityType    String?
+  entityId      String?
+  read          Boolean   @default(false)
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  user          User         @relation(fields: [userId], references: [id])
+
+  @@index([organizationId, userId, read, severity])
+  @@map("notifications")
+}
+
+model Comment {
+  id            String    @id @default(uuid())
+  organizationId String
+  userId        String
+  entityType    String
+  entityId      String
+  content       String
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  user          User         @relation(fields: [userId], references: [id])
+
+  @@index([organizationId, entityType, entityId])
+  @@map("comments")
+}
+
+model Attachment {
+  id            String    @id @default(uuid())
+  organizationId String
+  userId        String
+  entityType    String
+  entityId      String
+  filename      String
+  mimeType      String?
+  sizeBytes     Int?
+  checksum      String?
+  storageRef    String
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  user          User         @relation(fields: [userId], references: [id])
+
+  @@index([organizationId, entityType, entityId])
+  @@map("attachments")
+}
+
+model Configuration {
+  id            String    @id @default(uuid())
+  organizationId String @unique
+  workflowRules String?
+  thresholds    String?
+  aiSettings    String?
+  integrations  String?
+  notifications String?
+  metadata      String?
+  updatedAt     DateTime @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("configurations")
+}
+
+model AuditLog {
+  id            String    @id @default(uuid())
+  organizationId String
+  userId        String
+  action        String
+  entityType    String?
+  entityId      String?
+  ipAddress     String?
+  userAgent     String?
+  outcome       String?
+  prevValue     String?
+  newValue      String?
+  metadata      String?
+  createdAt     DateTime  @default(now())
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, action, entityType, entityId, createdAt])
+  @@map("audit_logs")
+}
